@@ -1,0 +1,86 @@
+CRÉDITO CUPISSA — sitio nuevo e independiente
+============================================
+
+1. Haz respaldo de Supabase. En SQL Editor ejecuta el archivo completo
+   supabase/01_CREDITO_CUPISSA.sql. No reemplaza las funciones de pagos, pedidos,
+   guías, administración, ni sincronización ya instaladas.
+   Requiere las tablas clientes y clientes_web con el vínculo cliente_id
+   de la actualización anterior; añade cedula a clientes_web si falta.
+
+2. Crea o reemplaza únicamente la Edge Function credito-cupissa.
+   Copia íntegramente supabase/functions/credito-cupissa/index.ts.
+   Desactiva la opción Verify JWT de la función (esta función valida el JWT
+   directamente con Auth y comprueba is_cupissa_admin() para acciones admin).
+   Si usas CLI, integra la sección del config.toml incluido, no reemplaces tu
+   configuración global, y ejecuta:
+     supabase functions deploy credito-cupissa --no-verify-jwt
+   Configura en Supabase > Edge Functions > Secrets:
+     CUPISSA_CREDITO_URL = URL pública exacta de este nuevo sitio (HTTPS)
+                          Ejemplo: https://credito.cupissa.com/
+     CUPISSA_MAILER_URL = valor existente usado por cupissa-emails
+     CUPISSA_MAILER_SECRET = valor existente usado por cupissa-emails
+   SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY son los
+   secretos estándar de Supabase. No publiques service_role en el sitio.
+   assets/config.js ya usa la configuración pública del proyecto CUPISSA.
+
+3. Publica index.html y las carpetas admin, solicitud, assets e icons,
+   conservando estructura; NO publiques la carpeta supabase.
+   Puede ser un subdominio independiente o una carpeta nueva con HTTPS.
+   No reemplaces los archivos de la tienda CUPISSA vigente.
+   Ejemplo administrador: https://credito.cupissa.com/ (abre admin/ automáticamente).
+   Los enlaces individuales apuntan a solicitud/ y no muestran el admin.
+   No hay enlaces al admin desde la página del cliente.
+   El acceso de administrador lo valida el servidor con la función
+   is_cupissa_admin() ya existente (actualmente contactocupissa@gmail.com
+   según el código que compartiste, salvo cambios posteriores).
+
+4. En Authentication > URL Configuration añade las URLs exactas de admin/
+   y solicitud/ de este sitio a Redirect URLs. El correo OTP de Supabase
+   debe mostrar {{ .Token }} (código de verificación), no exclusivamente
+   un enlace mágico. Conserva el comportamiento de las demás aplicaciones
+   y comprueba antes de modificar las plantillas compartidas.
+   La creación de usuarios por OTP debe estar habilitada para clientes nuevos.
+
+5. Entra como administrador con tu correo y contraseña de Supabase Auth.
+   El administrador no requiere código OTP; el cliente conserva su verificación. Escribe el correo
+   del cliente, comprueba datos, monto y plazo. Genera enlace.
+   Si el correo no se envía, se indica y se puede copiar el enlace.
+   El cliente recibe invitación única, válida 7 días, y verifica su propio
+   correo. Completa nombres y plazo/frecuencia, consulta cupo y cuotas.
+   Los registros nuevos se crean al consultar; repetir no crea duplicados.
+   Se conserva una ficha existente y solo se crea la ficha que falte.
+   Si faltan datos o deseas corregir teléfono/cédula, confirma la casilla
+   de actualización en el formulario. Se actualizan las fichas existentes
+   sin modificar IDs, créditos ni cupos. Los datos pertenecientes a otra
+   persona se rechazan para no cruzar cuentas.
+   El enlace no es una cuenta de administrador. WhatsApp abre un mensaje
+   prellenado; el cliente debe tocar Enviar.
+
+6. Instalar aplicación: desde la página principal (admin/) con Chrome Android toca Instalar
+   aplicación. En iPhone, usa Safari > Compartir > Agregar a inicio.
+   Es una PWA instalable, independiente y a pantalla independiente, no APK.
+   Necesita conexión para consultar datos. No cachea datos privados.
+
+REGLAS DE CÁLCULO
+- Nuevo: cupo base 300.000 COP y máximo 3 meses.
+- Con cupo vigente: valor real de clientes.cupo_disponible. El administrador
+  fija el máximo de meses entre 1 y 36.
+- Inicial = mayor entre 10% de la compra (redondeado hacia arriba) y el
+  excedente del monto sobre el cupo disponible.
+- 1 cuota mensual, 2 quincenales o 4 semanales por mes de plazo.
+- Sin interés adicional configurado; última cuota ajusta redondeo.
+- Si cupo disponible = 0, no se puede financiar.
+- Cotizar no consume cupo ni crea deuda. El equipo formaliza por WhatsApp.
+- No se incluye un motor de aprobación crediticia adicional ni consulta
+  a centrales de riesgo; la regla de cupo es la solicitada por CUPISSA.
+
+PRUEBAS ANTES DE PUBLICAR
+- Probar la cuenta autorizada y otra no autorizada.
+- Crear invitación de prueba, verificar recepción, usar otro correo
+  (debe negar acceso) y luego el correo invitado.
+- Nuevo, existente, monto superior al cupo y cupo cero.
+- Consultar tablas y confirmar una sola ficha por correo.
+- Probar WhatsApp y la instalación en Android/iPhone.
+- No se han ejecutado cambios ni enviado correos en producción. Se
+  verificó sintaxis JS, sintaxis TS tras eliminar anotaciones de tipo, y
+  cálculos de ejemplo en local; falta integración con tu Supabase real.
